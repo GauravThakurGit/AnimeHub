@@ -242,9 +242,6 @@ export function HistoryPage() {
                               <Film className="h-6 w-6" aria-hidden="true" />
                             </div>
                           )}
-                          <span className="absolute bottom-1.5 right-1.5 rounded-md bg-ink/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                            {formatDuration(item.episode.duration_seconds)}
-                          </span>
                           {item.progress_percent > 0 && (
                             <div className="absolute inset-x-0 bottom-0 h-1 bg-black/35">
                               <div

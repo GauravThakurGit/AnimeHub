@@ -3,6 +3,7 @@ import {
   Edit2,
   Eye,
   EyeOff,
+  FileStack,
   Film,
   Image as ImageIcon,
   Link2,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import type * as tus from 'tus-js-client'
-import { formatDuration, MAX_VIDEO_UPLOAD_MB } from '../../lib/uploadConfig'
+import { MAX_VIDEO_UPLOAD_MB } from '../../lib/uploadConfig'
 import {
   deleteEpisodeAndFiles,
   fetchAdminAnimeList,
@@ -25,7 +26,6 @@ import {
   type AdminEpisodeRow,
 } from '../../services/adminService'
 import {
-  detectVideoDuration,
   extractStoragePathFromPublicUrl,
   removeStorageFiles,
   uploadPosterImage,
@@ -35,7 +35,6 @@ import {
 } from '../../services/tusUploadService'
 import {
   isExternalVideoUrl,
-  resolveArchiveOrgVideo,
   resolvePlayableMedia,
   type PlayableMedia,
 } from '../../services/videoService'
@@ -51,6 +50,7 @@ import {
   Skeleton,
   useToast,
 } from '../ui'
+import { BulkEpisodeImportModal } from './BulkEpisodeImportModal'
 
 export function AdminEpisodesTab() {
   const queryClient = useQueryClient()
@@ -59,6 +59,7 @@ export function AdminEpisodesTab() {
   const [filterAnimeId, setFilterAnimeId] = useState('')
   const [filterSeason, setFilterSeason] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
+  const [bulkModalOpen, setBulkModalOpen] = useState(false)
   const [editingEpisode, setEditingEpisode] = useState<AdminEpisodeRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminEpisodeRow | null>(null)
   const [previewEpisode, setPreviewEpisode] = useState<AdminEpisodeRow | null>(null)
@@ -71,13 +72,11 @@ export function AdminEpisodesTab() {
   const [episodeNumber, setEpisodeNumber] = useState('1')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [durationSeconds, setDurationSeconds] = useState(0)
   const [maxAds, setMaxAds] = useState('2')
   const [isPublished, setIsPublished] = useState(false) // Save as draft by default
 
   const [videoSourceMode, setVideoSourceMode] = useState<'link' | 'upload'>('link')
   const [videoUrl, setVideoUrl] = useState('')
-  const [resolvingLink, setResolvingLink] = useState(false)
   const [videoFile, setVideoFile] = useState<File | null>(null)
   const [thumbFile, setThumbFile] = useState<File | null>(null)
   const [videoDragging, setVideoDragging] = useState(false)
@@ -149,10 +148,6 @@ export function AdminEpisodesTab() {
     }
     setVideoFile(file)
     setUploadError(null)
-    const detected = await detectVideoDuration(file)
-    if (detected > 0) {
-      setDurationSeconds(detected)
-    }
   }
 
   function handleVideoDrop(event: DragEvent<HTMLDivElement>) {
@@ -169,7 +164,6 @@ export function AdminEpisodesTab() {
     setEpisodeNumber('1')
     setTitle('')
     setDescription('')
-    setDurationSeconds(0)
     setMaxAds('2')
     setIsPublished(false)
     setVideoSourceMode('link')
@@ -188,7 +182,6 @@ export function AdminEpisodesTab() {
     setEpisodeNumber(String(ep.episode_number))
     setTitle(ep.title)
     setDescription(ep.description)
-    setDurationSeconds(ep.duration_seconds)
     setMaxAds(String(ep.max_ads ?? 2))
     setIsPublished(ep.is_published)
     const isExt = isExternalVideoUrl(ep.video_path)
@@ -208,30 +201,6 @@ export function AdminEpisodesTab() {
     }
     setUploading(false)
     setUploadError('Upload cancelled. You can retry when ready.')
-  }
-
-  async function handleDetectLinkDuration() {
-    const trimmed = videoUrl.trim()
-    if (!isExternalVideoUrl(trimmed)) {
-      showToast('Enter a valid http:// or https:// video link.', 'error')
-      return
-    }
-    setResolvingLink(true)
-    try {
-      if (/archive\.org\/details\//i.test(trimmed)) {
-        const resolved = await resolveArchiveOrgVideo(trimmed)
-        if (resolved.durationSeconds > 0) {
-          setDurationSeconds(resolved.durationSeconds)
-        }
-        showToast('Archive.org video verified!', 'success')
-      } else {
-        showToast('Direct video URL looks valid.', 'success')
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not verify link.', 'error')
-    } finally {
-      setResolvingLink(false)
-    }
   }
 
   async function runSaveAndUpload() {
@@ -271,21 +240,9 @@ export function AdminEpisodesTab() {
     try {
       let finalVideoPath = editingEpisode?.video_path ?? ''
       let finalThumbnailUrl = editingEpisode?.thumbnail_url ?? null
-      let detectedDuration = durationSeconds
 
       if (videoSourceMode === 'link') {
-        const trimmedUrl = videoUrl.trim()
-        finalVideoPath = trimmedUrl
-        if (detectedDuration === 0 && /archive\.org\/details\//i.test(trimmedUrl)) {
-          try {
-            const resolved = await resolveArchiveOrgVideo(trimmedUrl)
-            if (resolved.durationSeconds > 0) {
-              detectedDuration = resolved.durationSeconds
-            }
-          } catch {
-            // Save link even if metadata duration check fails
-          }
-        }
+        finalVideoPath = videoUrl.trim()
       } else if (videoFile) {
         const ext = videoFile.name.split('.').pop() || 'mp4'
         const targetPath = `${animeId}/s${seasonNumber}-e${episodeNumber}-${Date.now()}.${ext}`
@@ -319,7 +276,7 @@ export function AdminEpisodesTab() {
         description: description.trim(),
         video_path: finalVideoPath,
         thumbnail_url: finalThumbnailUrl,
-        duration_seconds: Math.max(0, detectedDuration),
+        duration_seconds: 0,
         max_ads: Math.min(10, Math.max(0, Number(maxAds) || 0)),
         is_published: isPublished,
       })
@@ -427,13 +384,23 @@ export function AdminEpisodesTab() {
           </div>
         </div>
 
-        <Button
-          onClick={openCreateModal}
-          disabled={animeList.length === 0}
-          leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-        >
-          Upload Episode
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => setBulkModalOpen(true)}
+            disabled={animeList.length === 0}
+            leftIcon={<FileStack className="h-4 w-4" aria-hidden="true" />}
+          >
+            Add Multiple Episodes
+          </Button>
+          <Button
+            onClick={openCreateModal}
+            disabled={animeList.length === 0}
+            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+          >
+            Upload Episode
+          </Button>
+        </div>
       </div>
 
       {filteredEpisodes.length === 0 ? (
@@ -451,7 +418,7 @@ export function AdminEpisodesTab() {
             <thead className="border-b border-ink/10 text-xs uppercase text-ink-muted">
               <tr>
                 <th className="px-4 py-3">Episode</th>
-                <th className="px-4 py-3 hidden sm:table-cell">Duration</th>
+                <th className="px-4 py-3 hidden sm:table-cell">Ads</th>
                 <th className="px-4 py-3 hidden md:table-cell">Views</th>
                 <th className="px-4 py-3">Visibility</th>
                 <th className="px-4 py-3 text-right">Actions</th>
@@ -484,7 +451,7 @@ export function AdminEpisodesTab() {
                     </div>
                   </td>
                   <td className="px-4 py-3 hidden sm:table-cell text-ink-muted">
-                    {formatDuration(ep.duration_seconds)} • {ep.max_ads ?? 2} ads
+                    {ep.max_ads ?? 2} ads
                   </td>
                   <td className="px-4 py-3 hidden md:table-cell text-ink-muted">
                     {ep.views.toLocaleString()}
@@ -567,7 +534,7 @@ export function AdminEpisodesTab() {
             required
           />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Input
               label="Season number"
               type="number"
@@ -583,14 +550,6 @@ export function AdminEpisodesTab() {
               value={episodeNumber}
               onChange={(e) => setEpisodeNumber(e.target.value)}
               required
-            />
-            <Input
-              label="Duration (seconds)"
-              type="number"
-              min={0}
-              value={String(durationSeconds)}
-              onChange={(e) => setDurationSeconds(Number(e.target.value) || 0)}
-              hint="Auto-detected"
             />
             <Input
               label="Max mid-roll ads"
@@ -652,14 +611,6 @@ export function AdminEpisodesTab() {
                   leftIcon={<Link2 className="h-4 w-4" aria-hidden="true" />}
                   hint="Supports ravok.buzz/video/... embed links, archive.org/details/... links, or direct .mp4 / .webm URLs."
                 />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={resolvingLink}
-                  onClick={() => void handleDetectLinkDuration()}
-                >
-                  Verify Link &amp; Detect Duration
-                </Button>
               </div>
             ) : (
               <div
@@ -838,6 +789,14 @@ export function AdminEpisodesTab() {
           </Button>
         </div>
       </Modal>
+
+      <BulkEpisodeImportModal
+        open={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        animeList={animeList}
+        defaultAnimeId={filterAnimeId || animeList[0]?.id || ''}
+        defaultSeason={filterSeason || '1'}
+      />
     </div>
   )
 }

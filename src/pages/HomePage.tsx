@@ -15,7 +15,6 @@ import {
 import { useAuth } from '../hooks/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { formatCompactViews, formatUploadAge } from '../lib/formatters'
-import { formatDuration } from '../lib/uploadConfig'
 import {
   fetchContinueWatching,
   fetchHeroAnime,
@@ -40,7 +39,6 @@ function renderEpisodeGrid(
           title={ep.title}
           seriesTitle={ep.anime_title}
           thumbnailUrl={ep.thumbnail_url}
-          duration={formatDuration(ep.duration_seconds)}
           viewsLabel={formatCompactViews(ep.views)}
           uploadAge={formatUploadAge(ep.created_at)}
           progressPercent={ep.progress_percent ?? progressMap[ep.id]}

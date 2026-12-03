@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Eye, Film, Tv, Users } from 'lucide-react'
 import { EmptyState, ErrorState, GlassCard, Skeleton } from '../ui'
-import { formatDuration } from '../../lib/uploadConfig'
 import { fetchAdminDashboardStats } from '../../services/adminService'
 
 export function AdminDashboardTab() {
@@ -86,7 +85,7 @@ export function AdminDashboardTab() {
                     {item.anime_title} — S{item.season_number}E{item.episode_number}: {item.title}
                   </p>
                   <p className="text-xs text-ink-muted">
-                    {formatDuration(item.duration_seconds)} • {item.views.toLocaleString()} views •{' '}
+                    {item.views.toLocaleString()} views •{' '}
                     {new Date(item.created_at).toLocaleDateString()}
                   </p>
                 </div>

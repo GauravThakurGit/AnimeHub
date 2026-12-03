@@ -7,7 +7,6 @@ export interface VideoCardProps {
   title: string
   seriesTitle: string
   thumbnailUrl: string | null
-  duration: string
   viewsLabel: string
   uploadAge: string
   progressPercent?: number
@@ -18,7 +17,6 @@ export function VideoCard({
   title,
   seriesTitle,
   thumbnailUrl,
-  duration,
   viewsLabel,
   uploadAge,
   progressPercent,
@@ -47,9 +45,6 @@ export function VideoCard({
               <Play className="h-5 w-5 fill-current ml-0.5" aria-hidden="true" />
             </span>
           </div>
-          <span className="absolute bottom-2 right-2 rounded-lg bg-ink/80 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-            {duration}
-          </span>
           {typeof progressPercent === 'number' && progressPercent > 0 && (
             <div className="absolute inset-x-0 bottom-0 h-1 bg-black/35">
               <div

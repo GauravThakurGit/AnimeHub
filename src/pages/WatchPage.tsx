@@ -34,7 +34,6 @@ import {
 import { useAuth } from '../hooks/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { formatCompactViews, formatUploadAge } from '../lib/formatters'
-import { formatDuration } from '../lib/uploadConfig'
 import {
   fetchSavedEpisodePosition,
   saveWatchProgress,
@@ -68,13 +67,11 @@ export function WatchPage() {
   const [descExpanded, setDescExpanded] = useState(false)
   const [selectedSideSeason, setSelectedSideSeason] = useState<number | null>(null)
   const [refreshedMedia, setRefreshedMedia] = useState<PlayableMedia | null>(null)
-  const [localViewDelta, setLocalViewDelta] = useState(0)
   const [downloading, setDownloading] = useState(false)
   const [prevEpisodeId, setPrevEpisodeId] = useState(episodeId)
 
   if (episodeId !== prevEpisodeId) {
     setPrevEpisodeId(episodeId)
-    setLocalViewDelta(0)
     setRefreshedMedia(null)
     setSelectedSideSeason(null)
   }
@@ -244,14 +241,18 @@ export function WatchPage() {
     }
   }
 
-  function handleViewThreshold() {
+  const handleViewThreshold = useCallback(() => {
     if (!episode?.id) return
     void recordEpisodeView(episode.id).then((incremented) => {
       if (incremented) {
-        setLocalViewDelta((v) => v + 1)
+        void queryClient.invalidateQueries({ queryKey: ['watch-episode', episode.id] })
+        void queryClient.invalidateQueries({ queryKey: ['home-trending-episodes'] })
+        void queryClient.invalidateQueries({ queryKey: ['home-recent-episodes'] })
+        void queryClient.invalidateQueries({ queryKey: ['anime-detail'] })
+        void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] })
       }
     })
-  }
+  }, [episode, queryClient])
 
   function handleAddComment(event: FormEvent) {
     event.preventDefault()
@@ -308,7 +309,7 @@ export function WatchPage() {
   }
 
   const comments = commentsQuery.data?.pages.flatMap((p) => p.items) ?? []
-  const displayViews = episode.views + localViewDelta
+  const displayViews = episode.views
   const autoplayEnabled = profile?.autoplay ?? true
 
   const playerElement = urlError ? (
@@ -329,6 +330,7 @@ export function WatchPage() {
       onToggleTheatre={() => setTheatreMode((prev) => !prev)}
       onNextEpisode={() => nextEpisode && navigate(`/watch/${nextEpisode.id}`)}
       onViewThresholdReached={handleViewThreshold}
+      onSaveProgress={user ? handleSaveProgress : undefined}
     />
   ) : (
     <VideoPlayer
@@ -673,9 +675,6 @@ export function WatchPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold text-ink">
                     S{ep.season_number}E{ep.episode_number}: {ep.title}
-                  </p>
-                  <p className="text-[11px] text-ink-muted">
-                    {formatDuration(ep.duration_seconds)}
                   </p>
                 </div>
               </Link>

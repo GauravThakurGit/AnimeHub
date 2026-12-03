@@ -1,5 +1,5 @@
 import { RectangleHorizontal, SkipForward } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AdSlot } from './AdSlot'
 import { Button } from './ui'
 
@@ -12,6 +12,7 @@ interface IframePlayerProps {
   onToggleTheatre: () => void
   onNextEpisode: () => void
   onViewThresholdReached: () => void
+  onSaveProgress?: (positionSeconds: number, durationSeconds: number) => void
 }
 
 export function IframePlayer({
@@ -23,12 +24,25 @@ export function IframePlayer({
   onToggleTheatre,
   onNextEpisode,
   onViewThresholdReached,
+  onSaveProgress,
 }: IframePlayerProps) {
   const [activeAd, setActiveAd] = useState<{ index: number; total: number } | null>(null)
   const [adSkipCountdown, setAdSkipCountdown] = useState(15)
   const [adsShown, setAdsShown] = useState(0)
 
-  // Reset ad state when src/episode changes
+  const onViewRef = useRef(onViewThresholdReached)
+  useEffect(() => {
+    onViewRef.current = onViewThresholdReached
+  }, [onViewThresholdReached])
+
+  const onSaveRef = useRef(onSaveProgress)
+  useEffect(() => {
+    onSaveRef.current = onSaveProgress
+  }, [onSaveProgress])
+
+  const elapsedRef = useRef(0)
+
+  // Reset ad state & elapsed timer when src/episode changes
   const [prevSrc, setPrevSrc] = useState(src)
   if (src !== prevSrc) {
     setPrevSrc(src)
@@ -37,13 +51,46 @@ export function IframePlayer({
     setAdsShown(0)
   }
 
-  // Record view after 30 seconds
+  // Record watch history for embed episodes (after 3s, every 10s, and on leave)
+  useEffect(() => {
+    elapsedRef.current = 0
+    const initialTimer = window.setTimeout(() => {
+      elapsedRef.current += 3
+      onSaveRef.current?.(elapsedRef.current, 0)
+    }, 3000)
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        elapsedRef.current += 10
+        onSaveRef.current?.(elapsedRef.current, 0)
+      }
+    }, 10_000)
+
+    const handleLeave = () => {
+      if (elapsedRef.current > 0) {
+        onSaveRef.current?.(elapsedRef.current, 0)
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleLeave)
+    window.addEventListener('pagehide', handleLeave)
+
+    return () => {
+      window.clearTimeout(initialTimer)
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', handleLeave)
+      window.removeEventListener('pagehide', handleLeave)
+      handleLeave()
+    }
+  }, [src])
+
+  // Record view after 10 seconds on the watch page (only resets if src changes)
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      onViewThresholdReached()
-    }, 30_000)
+      onViewRef.current()
+    }, 10_000)
     return () => window.clearTimeout(timer)
-  }, [src, onViewThresholdReached])
+  }, [src])
 
   // Trigger mid-roll ads (first at 10s, subsequent every 5 minutes up to maxAds)
   useEffect(() => {

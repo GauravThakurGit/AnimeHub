@@ -15,7 +15,6 @@ import {
 import { useAuth } from '../hooks/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { formatCompactViews, formatUploadAge } from '../lib/formatters'
-import { formatDuration } from '../lib/uploadConfig'
 import { fetchAnimeDetailBySlug } from '../services/discoveryService'
 import { fetchUserEpisodeProgressMap } from '../services/libraryService'
 
@@ -199,7 +198,6 @@ export function AnimeDetailPage() {
                 title={`S${ep.season_number}E${ep.episode_number}: ${ep.title}`}
                 seriesTitle={anime.title}
                 thumbnailUrl={ep.thumbnail_url || anime.thumbnail_url}
-                duration={formatDuration(ep.duration_seconds)}
                 viewsLabel={formatCompactViews(ep.views)}
                 uploadAge={formatUploadAge(ep.created_at)}
                 progressPercent={progressMap[ep.id]}

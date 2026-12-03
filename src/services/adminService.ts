@@ -223,6 +223,18 @@ export async function saveEpisode(payload: SaveEpisodePayload): Promise<Episode>
   return data as Episode
 }
 
+export async function saveMultipleEpisodes(
+  rows: Array<Omit<SaveEpisodePayload, 'id'>>,
+): Promise<Episode[]> {
+  if (rows.length === 0) return []
+  const { data, error } = await supabase
+    .from('episodes')
+    .upsert(rows, { onConflict: 'anime_id,season_number,episode_number' })
+    .select()
+  if (error) throw error
+  return (data ?? []) as Episode[]
+}
+
 export async function toggleEpisodePublish(id: string, isPublished: boolean): Promise<void> {
   const { error } = await supabase
     .from('episodes')
