@@ -19,9 +19,9 @@ import {
   fetchContinueWatching,
   fetchHeroAnime,
   fetchPublishedGenres,
-  fetchRecentEpisodes,
+  fetchRecentAnime,
   fetchRecommendedAnime,
-  fetchTrendingEpisodes,
+  fetchTrendingAnime,
   type EpisodeCardData,
 } from '../services/discoveryService'
 import { fetchUserEpisodeProgressMap } from '../services/libraryService'
@@ -76,13 +76,13 @@ export function HomePage() {
   })
 
   const trendingQuery = useQuery({
-    queryKey: ['home-trending-episodes'],
-    queryFn: () => fetchTrendingEpisodes(8),
+    queryKey: ['home-trending-anime'],
+    queryFn: () => fetchTrendingAnime(8),
   })
 
   const recentQuery = useQuery({
-    queryKey: ['home-recent-episodes'],
-    queryFn: () => fetchRecentEpisodes(8),
+    queryKey: ['home-recent-anime'],
+    queryFn: () => fetchRecentAnime(8),
   })
 
   const progressQuery = useQuery({
@@ -232,10 +232,10 @@ export function HomePage() {
         </section>
       )}
 
-      {/* Trending by Views */}
+      {/* Trending Anime by Views */}
       <section className="space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-ink">Trending by Views</h2>
+          <h2 className="text-lg font-extrabold text-ink">Trending Anime</h2>
           <Link
             to="/search?sort=most_viewed"
             className="text-xs font-semibold text-accent-text hover:underline"
@@ -251,18 +251,22 @@ export function HomePage() {
           </div>
         ) : trending.length === 0 ? (
           <EmptyState
-            title="No trending episodes yet"
-            description="Published episodes will appear here ordered by views."
+            title="No trending anime yet"
+            description="Published anime will appear here ordered by views."
           />
         ) : (
-          renderEpisodeGrid(trending, progressMap)
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {trending.map((anime) => (
+              <AnimeCard key={anime.id} anime={anime} />
+            ))}
+          </div>
         )}
       </section>
 
-      {/* Recently Added */}
+      {/* Recently Added Anime */}
       <section className="space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-ink">Recently Added</h2>
+          <h2 className="text-lg font-extrabold text-ink">Recently Added Anime</h2>
           <Link
             to="/search?sort=newest"
             className="text-xs font-semibold text-accent-text hover:underline"
@@ -278,11 +282,19 @@ export function HomePage() {
           </div>
         ) : recent.length === 0 ? (
           <EmptyState
-            title="No recent episodes yet"
-            description="Newly published episodes will show up here."
+            title="No recent anime yet"
+            description="Newly published anime series will show up here."
           />
         ) : (
-          renderEpisodeGrid(recent, progressMap)
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {recent.map((anime) => (
+              <AnimeCard
+                key={anime.id}
+                anime={anime}
+                badge={`Added ${formatUploadAge(anime.created_at)}`}
+              />
+            ))}
+          </div>
         )}
       </section>
     </div>

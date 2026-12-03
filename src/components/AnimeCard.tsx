@@ -6,9 +6,10 @@ import { GlassCard } from './ui'
 
 export interface AnimeCardProps {
   anime: AnimeWithStats
+  badge?: string
 }
 
-export function AnimeCard({ anime }: AnimeCardProps) {
+export function AnimeCard({ anime, badge }: AnimeCardProps) {
   return (
     <Link
       to={`/anime/${anime.slug}`}
@@ -27,6 +28,11 @@ export function AnimeCard({ anime }: AnimeCardProps) {
             <div className="flex h-full w-full items-center justify-center text-ink-muted">
               <Film className="h-8 w-8" aria-hidden="true" />
             </div>
+          )}
+          {badge && (
+            <span className="absolute top-2 left-2 rounded-lg bg-accent px-2 py-0.5 text-[11px] font-bold text-ink shadow-sm">
+              {badge}
+            </span>
           )}
           <span className="absolute bottom-2 right-2 rounded-lg bg-ink/80 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
             {anime.published_episode_count}{' '}

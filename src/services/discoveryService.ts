@@ -88,6 +88,33 @@ export async function fetchHeroAnime(): Promise<AnimeWithStats | null> {
   return (data as AnimeWithStats | null) ?? null
 }
 
+export async function fetchTrendingAnime(limit = 8): Promise<AnimeWithStats[]> {
+  if (!isSupabaseConfigured) return []
+  const { data, error } = await supabase
+    .from('anime_with_stats')
+    .select('*')
+    .eq('is_published', true)
+    .order('total_views', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (error) throw error
+  return (data ?? []) as AnimeWithStats[]
+}
+
+export async function fetchRecentAnime(limit = 8): Promise<AnimeWithStats[]> {
+  if (!isSupabaseConfigured) return []
+  const { data, error } = await supabase
+    .from('anime_with_stats')
+    .select('*')
+    .eq('is_published', true)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (error) throw error
+  return (data ?? []) as AnimeWithStats[]
+}
+
 export async function fetchTrendingEpisodes(limit = 8): Promise<EpisodeCardData[]> {
   if (!isSupabaseConfigured) return []
   const { data, error } = await supabase

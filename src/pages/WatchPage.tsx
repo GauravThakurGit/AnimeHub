@@ -246,8 +246,8 @@ export function WatchPage() {
     void recordEpisodeView(episode.id).then((incremented) => {
       if (incremented) {
         void queryClient.invalidateQueries({ queryKey: ['watch-episode', episode.id] })
-        void queryClient.invalidateQueries({ queryKey: ['home-trending-episodes'] })
-        void queryClient.invalidateQueries({ queryKey: ['home-recent-episodes'] })
+        void queryClient.invalidateQueries({ queryKey: ['home-trending-anime'] })
+        void queryClient.invalidateQueries({ queryKey: ['home-recent-anime'] })
         void queryClient.invalidateQueries({ queryKey: ['anime-detail'] })
         void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] })
       }
