@@ -12,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ADSTERRA_SMARTLINK_URL } from '../lib/adConfig'
 import { formatDuration } from '../lib/uploadConfig'
 import { AdSlot } from './AdSlot'
 import { Button } from './ui'
@@ -34,10 +35,11 @@ export interface VideoPlayerProps {
 }
 
 function getMidRollTriggerTime(duration: number, adIndex: number, maxAds: number): number {
-  const firstTrigger = Math.min(10, duration * 0.25)
-  if (adIndex === 1 || maxAds <= 1) return firstTrigger
-  const remaining = Math.max(0, duration - firstTrigger)
-  return firstTrigger + (remaining * (adIndex - 1)) / maxAds
+  const evenlySpaced = (duration * adIndex) / (maxAds + 1)
+  if (duration >= 360) {
+    return Math.max(180, evenlySpaced)
+  }
+  return evenlySpaced
 }
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const
@@ -90,6 +92,7 @@ export function VideoPlayer({
   const lastTimeUpdateRef = useRef<number | null>(null)
   const viewRecordedRef = useRef(false)
   const shownAdIndicesRef = useRef<Set<number>>(new Set())
+  const hasRedirectedOnSkipRef = useRef(false)
 
   // Reset view & resume tracking when title/episode changes
   useEffect(() => {
@@ -100,6 +103,7 @@ export function VideoPlayer({
     initialSeekDoneRef.current = false
     lastSavedPlaybackSecRef.current = 0
     shownAdIndicesRef.current = new Set()
+    hasRedirectedOnSkipRef.current = false
   }, [title])
 
   const emitSaveProgress = useCallback(() => {
@@ -237,6 +241,10 @@ export function VideoPlayer({
   }, [activeAd, adSkipCountdown])
 
   const handleSkipAd = useCallback(() => {
+    if (ADSTERRA_SMARTLINK_URL && !hasRedirectedOnSkipRef.current) {
+      hasRedirectedOnSkipRef.current = true
+      window.open(ADSTERRA_SMARTLINK_URL, '_blank', 'noopener,noreferrer')
+    }
     setActiveAd(null)
     if (videoRef.current) {
       void videoRef.current.play()
@@ -439,10 +447,10 @@ export function VideoPlayer({
         aria-label={title}
       />
 
-      {/* Mid-Roll Ad Overlay */}
+      {/* Mid-Roll Ad Overlay (fullscreen modal on mobile so 300x250 never clips) */}
       {activeAd && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/85 p-3 text-white backdrop-blur-sm">
-          <div className="mb-2 flex w-full max-w-[320px] items-center justify-between text-xs">
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4 text-white backdrop-blur-sm sm:absolute sm:inset-0 sm:z-30 sm:p-3">
+          <div className="mb-3 flex w-full max-w-[320px] items-center justify-between text-xs sm:mb-2">
             <span className="rounded-full bg-white/15 px-2.5 py-1 font-semibold text-white/90">
               Ad {activeAd.index} of {activeAd.total}
             </span>

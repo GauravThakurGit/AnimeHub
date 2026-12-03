@@ -1,5 +1,6 @@
 import { RectangleHorizontal, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { ADSTERRA_SMARTLINK_URL } from '../lib/adConfig'
 import { AdSlot } from './AdSlot'
 import { Button } from './ui'
 
@@ -29,6 +30,7 @@ export function IframePlayer({
   const [activeAd, setActiveAd] = useState<{ index: number; total: number } | null>(null)
   const [adSkipCountdown, setAdSkipCountdown] = useState(15)
   const [adsShown, setAdsShown] = useState(0)
+  const hasRedirectedOnSkipRef = useRef(false)
 
   const onViewRef = useRef(onViewThresholdReached)
   useEffect(() => {
@@ -53,6 +55,7 @@ export function IframePlayer({
 
   // Record watch history for embed episodes (after 3s, every 10s, and on leave)
   useEffect(() => {
+    hasRedirectedOnSkipRef.current = false
     elapsedRef.current = 0
     const initialTimer = window.setTimeout(() => {
       elapsedRef.current += 3
@@ -92,11 +95,11 @@ export function IframePlayer({
     return () => window.clearTimeout(timer)
   }, [src])
 
-  // Trigger mid-roll ads (first at 10s, subsequent every 5 minutes up to maxAds)
+  // Trigger mid-roll ads (first after 3 minutes, subsequent every 5 minutes up to maxAds)
   useEffect(() => {
     if (maxAds <= 0 || adsShown >= maxAds || activeAd) return
 
-    const delayMs = adsShown === 0 ? 10_000 : 300_000
+    const delayMs = adsShown === 0 ? 180_000 : 300_000
     const timer = window.setTimeout(() => {
       const nextIndex = adsShown + 1
       setAdsShown(nextIndex)
@@ -116,6 +119,14 @@ export function IframePlayer({
     return () => window.clearTimeout(timer)
   }, [activeAd, adSkipCountdown])
 
+  function handleSkipAd() {
+    if (ADSTERRA_SMARTLINK_URL && !hasRedirectedOnSkipRef.current) {
+      hasRedirectedOnSkipRef.current = true
+      window.open(ADSTERRA_SMARTLINK_URL, '_blank', 'noopener,noreferrer')
+    }
+    setActiveAd(null)
+  }
+
   return (
     <div className="space-y-2">
       <div className="relative aspect-video w-full overflow-hidden rounded-[20px] bg-black shadow-lg">
@@ -123,6 +134,7 @@ export function IframePlayer({
           <iframe
             src={src}
             title={title}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
             allowFullScreen
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             referrerPolicy="no-referrer-when-downgrade"
@@ -131,8 +143,8 @@ export function IframePlayer({
         )}
 
         {activeAd && (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/85 p-3 text-white backdrop-blur-sm">
-            <div className="mb-2 flex w-full max-w-[320px] items-center justify-between text-xs">
+          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4 text-white backdrop-blur-sm sm:absolute sm:inset-0 sm:z-30 sm:p-3">
+            <div className="mb-3 flex w-full max-w-[320px] items-center justify-between text-xs sm:mb-2">
               <span className="rounded-full bg-white/15 px-2.5 py-1 font-semibold text-white/90">
                 Ad {activeAd.index} of {activeAd.total}
               </span>
@@ -141,7 +153,7 @@ export function IframePlayer({
                   Skip ad in {adSkipCountdown}s
                 </span>
               ) : (
-                <Button size="sm" onClick={() => setActiveAd(null)}>
+                <Button size="sm" onClick={handleSkipAd}>
                   Skip Ad →
                 </Button>
               )}
