@@ -1,6 +1,5 @@
 import { Film, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { openSmartlinkWithCooldown } from '../lib/adConfig'
 import { GlassCard } from './ui/GlassCard'
 
 export interface VideoCardProps {
@@ -25,7 +24,6 @@ export function VideoCard({
   return (
     <Link
       to={`/watch/${episodeId}`}
-      onClick={() => openSmartlinkWithCooldown()}
       className="group block rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
     >
       <GlassCard hoverLift padding="none" className="overflow-hidden">

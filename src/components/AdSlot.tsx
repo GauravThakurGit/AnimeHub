@@ -113,7 +113,7 @@ export function AdSlot({ variant, className = '' }: AdSlotProps) {
 
   if (variant === 'banner-300x250') {
     return (
-      <div className={`flex items-center justify-center ${className}`}>
+      <div className={`isolate flex items-center justify-center ${className}`}>
         <div className="relative flex h-[250px] w-[300px] max-w-full items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-black/40">
           <span className="pointer-events-none absolute text-xs text-white/45">
             Sponsored Ad
@@ -129,7 +129,7 @@ export function AdSlot({ variant, className = '' }: AdSlotProps) {
 
   if (variant === 'banner-728x90') {
     return (
-      <div className={`hidden md:flex items-center justify-center overflow-hidden ${className}`}>
+      <div className={`isolate hidden md:flex items-center justify-center overflow-hidden ${className}`}>
         <div
           ref={containerRef}
           className="flex min-h-[90px] w-[728px] max-w-full items-center justify-center overflow-hidden rounded-xl bg-white/40"
@@ -141,7 +141,7 @@ export function AdSlot({ variant, className = '' }: AdSlotProps) {
   return (
     <div
       ref={containerRef}
-      className={`min-h-[90px] w-full overflow-hidden ${className}`}
+      className={`isolate min-h-[90px] w-full overflow-hidden ${className}`}
     />
   )
 }

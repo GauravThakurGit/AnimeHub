@@ -1,6 +1,5 @@
 import { Film } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { openSmartlinkWithCooldown } from '../lib/adConfig'
 import { formatCompactViews } from '../lib/formatters'
 import type { AnimeWithStats } from '../services/discoveryService'
 import { GlassCard } from './ui'
@@ -14,7 +13,6 @@ export function AnimeCard({ anime, badge }: AnimeCardProps) {
   return (
     <Link
       to={`/anime/${anime.slug}`}
-      onClick={() => openSmartlinkWithCooldown()}
       className="group block rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
     >
       <GlassCard hoverLift padding="none" className="overflow-hidden">
