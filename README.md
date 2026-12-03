@@ -40,6 +40,7 @@ Run the following SQL files in **Supabase Dashboard → SQL Editor** in exact or
 7. `supabase/migrations/202612030007_watch_history_pause_enforcement.sql` — Database-level `history_paused` RLS enforcement
 8. `supabase/migrations/202612030008_profile_constraints_and_buckets.sql` — Profile length checks, safe OAuth display name truncation, and 2 MB `avatars`/`banners` limits
 9. `supabase/migrations/202612030009_sub_admin_role_management.sql` — `sub_admin` role support and admin-only `get_admin_users()` / `set_user_role()` RPCs
+10. `supabase/migrations/202612030010_episode_ads_config.sql` — Per-episode `max_ads` setting (`0` to `10`, default `2`)
 
 ---
 
