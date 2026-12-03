@@ -20,6 +20,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AdSlot } from '../components/AdSlot'
 import { AnimeCard } from '../components/AnimeCard'
+import { IframePlayer } from '../components/IframePlayer'
 import { VideoPlayer } from '../components/VideoPlayer'
 import {
   Avatar,
@@ -38,7 +39,11 @@ import {
   fetchSavedEpisodePosition,
   saveWatchProgress,
 } from '../services/libraryService'
-import { getEpisodeSignedUrl } from '../services/videoService'
+import {
+  getEpisodeSignedUrl,
+  resolvePlayableMedia,
+  type PlayableMedia,
+} from '../services/videoService'
 import {
   addEpisodeComment,
   deleteEpisodeComment,
@@ -62,7 +67,7 @@ export function WatchPage() {
   const [theatreMode, setTheatreMode] = useState(false)
   const [descExpanded, setDescExpanded] = useState(false)
   const [selectedSideSeason, setSelectedSideSeason] = useState<number | null>(null)
-  const [refreshedUrl, setRefreshedUrl] = useState<string | null>(null)
+  const [refreshedMedia, setRefreshedMedia] = useState<PlayableMedia | null>(null)
   const [localViewDelta, setLocalViewDelta] = useState(0)
   const [downloading, setDownloading] = useState(false)
   const [prevEpisodeId, setPrevEpisodeId] = useState(episodeId)
@@ -70,7 +75,7 @@ export function WatchPage() {
   if (episodeId !== prevEpisodeId) {
     setPrevEpisodeId(episodeId)
     setLocalViewDelta(0)
-    setRefreshedUrl(null)
+    setRefreshedMedia(null)
     setSelectedSideSeason(null)
   }
 
@@ -98,7 +103,7 @@ export function WatchPage() {
 
   const signedUrlQuery = useQuery({
     queryKey: ['episode-signed-url', episode?.id, episode?.video_path],
-    queryFn: () => getEpisodeSignedUrl(episode!.video_path, 120),
+    queryFn: () => resolvePlayableMedia(episode!.video_path, 120),
     enabled: Boolean(episode?.video_path),
     staleTime: 90_000,
   })
@@ -110,7 +115,7 @@ export function WatchPage() {
     staleTime: 0,
   })
 
-  const signedUrl = refreshedUrl ?? signedUrlQuery.data ?? ''
+  const playableMedia = refreshedMedia ?? signedUrlQuery.data ?? null
   const urlError = signedUrlQuery.isError
     ? (signedUrlQuery.error instanceof Error
         ? signedUrlQuery.error.message
@@ -120,9 +125,9 @@ export function WatchPage() {
   const refreshSignedUrl = useCallback(async () => {
     if (!episode?.video_path) return null
     try {
-      const nextUrl = await getEpisodeSignedUrl(episode.video_path, 120)
-      setRefreshedUrl(nextUrl)
-      return nextUrl
+      const nextMedia = await resolvePlayableMedia(episode.video_path, 120)
+      setRefreshedMedia(nextMedia)
+      return nextMedia.url
     } catch {
       return null
     }
@@ -312,11 +317,22 @@ export function WatchPage() {
       description={urlError}
       onRetry={() => void refreshSignedUrl()}
     />
-  ) : !signedUrl || (user && savedPositionQuery.isLoading) ? (
+  ) : !playableMedia || (user && savedPositionQuery.isLoading) ? (
     <Skeleton className="aspect-video w-full rounded-[20px]" />
+  ) : playableMedia.kind === 'iframe' ? (
+    <IframePlayer
+      src={playableMedia.url}
+      title={`${anime.title} — ${episode.title}`}
+      maxAds={episode.max_ads ?? 2}
+      hasNextEpisode={Boolean(nextEpisode)}
+      theatreMode={theatreMode}
+      onToggleTheatre={() => setTheatreMode((prev) => !prev)}
+      onNextEpisode={() => nextEpisode && navigate(`/watch/${nextEpisode.id}`)}
+      onViewThresholdReached={handleViewThreshold}
+    />
   ) : (
     <VideoPlayer
-      src={signedUrl}
+      src={playableMedia.url}
       poster={episode.thumbnail_url || anime.thumbnail_url}
       title={`${anime.title} — ${episode.title}`}
       initialPositionSeconds={savedPositionQuery.data ?? 0}

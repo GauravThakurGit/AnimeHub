@@ -6,6 +6,11 @@ export function isExternalVideoUrl(videoPath: string): boolean {
   return /^https?:\/\//i.test(videoPath.trim())
 }
 
+export function isDirectVideoFileUrl(url: string): boolean {
+  const clean = url.trim().split(/[?#]/)[0]
+  return /\.(mp4|webm|m4v|ogv)$/i.test(clean)
+}
+
 function parseArchiveDetailsIdentifier(url: string): string | null {
   const match = url.trim().match(/^https?:\/\/(?:www\.)?archive\.org\/details\/([^/?#]+)/i)
   return match ? decodeURIComponent(match[1]) : null
@@ -65,17 +70,16 @@ export async function resolveArchiveOrgVideo(detailsUrl: string): Promise<{
   }
 }
 
-/**
- * Returns a playable video URL:
- * - For `archive.org/details/...` links, resolves the direct MP4/WebM stream URL.
- * - For other `http(s)://` links, returns the URL directly.
- * - For Supabase Storage paths, creates a short-lived signed URL from the private `videos` bucket.
- */
-export async function getEpisodeSignedUrl(
+export interface PlayableMedia {
+  kind: 'video' | 'iframe'
+  url: string
+}
+
+export async function resolvePlayableMedia(
   videoPath: string,
   expiresInSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
   downloadFileName?: string,
-): Promise<string> {
+): Promise<PlayableMedia> {
   const trimmed = videoPath.trim()
   if (!trimmed) {
     throw new Error('Episode video path is missing.')
@@ -84,9 +88,12 @@ export async function getEpisodeSignedUrl(
   if (isExternalVideoUrl(trimmed)) {
     if (parseArchiveDetailsIdentifier(trimmed)) {
       const resolved = await resolveArchiveOrgVideo(trimmed)
-      return resolved.streamUrl
+      return { kind: 'video', url: resolved.streamUrl }
     }
-    return trimmed
+    if (isDirectVideoFileUrl(trimmed)) {
+      return { kind: 'video', url: trimmed }
+    }
+    return { kind: 'iframe', url: trimmed }
   }
 
   if (!isSupabaseConfigured) {
@@ -105,5 +112,14 @@ export async function getEpisodeSignedUrl(
     throw error ?? new Error('Unable to create signed video URL.')
   }
 
-  return data.signedUrl
+  return { kind: 'video', url: data.signedUrl }
+}
+
+export async function getEpisodeSignedUrl(
+  videoPath: string,
+  expiresInSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
+  downloadFileName?: string,
+): Promise<string> {
+  const media = await resolvePlayableMedia(videoPath, expiresInSeconds, downloadFileName)
+  return media.url
 }

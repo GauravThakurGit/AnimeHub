@@ -34,9 +34,10 @@ import {
   validateVideoFile,
 } from '../../services/tusUploadService'
 import {
-  getEpisodeSignedUrl,
   isExternalVideoUrl,
   resolveArchiveOrgVideo,
+  resolvePlayableMedia,
+  type PlayableMedia,
 } from '../../services/videoService'
 import {
   Button,
@@ -61,7 +62,7 @@ export function AdminEpisodesTab() {
   const [editingEpisode, setEditingEpisode] = useState<AdminEpisodeRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminEpisodeRow | null>(null)
   const [previewEpisode, setPreviewEpisode] = useState<AdminEpisodeRow | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewMedia, setPreviewMedia] = useState<PlayableMedia | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
 
   // Form & upload state
@@ -365,13 +366,13 @@ export function AdminEpisodesTab() {
 
   async function openPreview(ep: AdminEpisodeRow) {
     setPreviewEpisode(ep)
-    setPreviewUrl(null)
+    setPreviewMedia(null)
     setPreviewLoading(true)
     try {
-      const signed = await getEpisodeSignedUrl(ep.video_path, 120)
-      setPreviewUrl(signed)
+      const media = await resolvePlayableMedia(ep.video_path, 120)
+      setPreviewMedia(media)
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to load signed URL.', 'error')
+      showToast(err instanceof Error ? err.message : 'Failed to load video.', 'error')
       setPreviewEpisode(null)
     } finally {
       setPreviewLoading(false)
@@ -629,7 +630,7 @@ export function AdminEpisodesTab() {
                 icon={<Link2 className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={() => setVideoSourceMode('link')}
               >
-                Video Link (Archive.org / URL)
+                Video / Embed Link (Ravok, Archive, URL)
               </Chip>
               <Chip
                 active={videoSourceMode === 'upload'}
@@ -643,13 +644,13 @@ export function AdminEpisodesTab() {
             {videoSourceMode === 'link' ? (
               <div className="space-y-2 rounded-[18px] glass-surface p-4">
                 <Input
-                  label="Archive.org or Direct Video URL"
+                  label="Embed / Video URL (Ravok, Archive.org, or Direct MP4)"
                   type="url"
-                  placeholder="https://archive.org/details/..."
+                  placeholder="https://ravok.buzz/video/... or https://archive.org/details/..."
                   value={videoUrl}
                   onChange={(e) => setVideoUrl(e.target.value)}
                   leftIcon={<Link2 className="h-4 w-4" aria-hidden="true" />}
-                  hint="Supports archive.org/details/... links or direct .mp4 / .webm URLs."
+                  hint="Supports ravok.buzz/video/... embed links, archive.org/details/... links, or direct .mp4 / .webm URLs."
                 />
                 <Button
                   variant="secondary"
@@ -777,12 +778,12 @@ export function AdminEpisodesTab() {
         </form>
       </Modal>
 
-      {/* Signed URL Video Preview Modal */}
+      {/* Signed URL / Embed Video Preview Modal */}
       <Modal
         open={Boolean(previewEpisode)}
         onClose={() => {
           setPreviewEpisode(null)
-          setPreviewUrl(null)
+          setPreviewMedia(null)
         }}
         title={
           previewEpisode
@@ -793,9 +794,17 @@ export function AdminEpisodesTab() {
       >
         {previewLoading ? (
           <Skeleton className="aspect-video w-full" />
-        ) : previewUrl ? (
+        ) : previewMedia?.kind === 'iframe' ? (
+          <iframe
+            src={previewMedia.url}
+            title={previewEpisode?.title ?? 'Preview'}
+            allowFullScreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            className="aspect-video w-full rounded-2xl border-0 bg-black"
+          />
+        ) : previewMedia?.url ? (
           <video
-            src={previewUrl}
+            src={previewMedia.url}
             controls
             autoPlay
             playsInline
