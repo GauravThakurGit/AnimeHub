@@ -119,6 +119,15 @@ export function IframePlayer({
     return () => window.clearTimeout(timer)
   }, [activeAd, adSkipCountdown])
 
+  useEffect(() => {
+    if (!cssFullscreen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [cssFullscreen])
+
   function handleToggleFullscreen() {
     const container = containerRef.current
     if (document.fullscreenElement) {
@@ -149,7 +158,7 @@ export function IframePlayer({
         ref={containerRef}
         className={
           cssFullscreen
-            ? 'fixed inset-0 z-50 flex flex-col justify-center bg-black'
+            ? 'fixed inset-0 z-[9999] flex h-[100dvh] w-[100dvw] flex-col justify-center bg-black'
             : 'relative aspect-video w-full overflow-hidden rounded-[20px] bg-black shadow-lg'
         }
       >

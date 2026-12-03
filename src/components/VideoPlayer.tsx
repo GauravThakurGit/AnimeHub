@@ -177,14 +177,16 @@ export function VideoPlayer({
       return
     }
 
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    if (isIOS && video?.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen()
+      return
+    }
+
     if (container?.requestFullscreen) {
       void container.requestFullscreen().catch(() => {
-        if (video?.webkitEnterFullscreen) {
-          video.webkitEnterFullscreen()
-        } else {
-          setCssFullscreen(true)
-          setIsFullscreen(true)
-        }
+        setCssFullscreen(true)
+        setIsFullscreen(true)
       })
       return
     }
