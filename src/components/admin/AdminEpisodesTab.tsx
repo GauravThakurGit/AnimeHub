@@ -71,6 +71,7 @@ export function AdminEpisodesTab() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [durationSeconds, setDurationSeconds] = useState(0)
+  const [maxAds, setMaxAds] = useState('2')
   const [isPublished, setIsPublished] = useState(false) // Save as draft by default
 
   const [videoSourceMode, setVideoSourceMode] = useState<'link' | 'upload'>('link')
@@ -168,6 +169,7 @@ export function AdminEpisodesTab() {
     setTitle('')
     setDescription('')
     setDurationSeconds(0)
+    setMaxAds('2')
     setIsPublished(false)
     setVideoSourceMode('link')
     setVideoUrl('')
@@ -186,6 +188,7 @@ export function AdminEpisodesTab() {
     setTitle(ep.title)
     setDescription(ep.description)
     setDurationSeconds(ep.duration_seconds)
+    setMaxAds(String(ep.max_ads ?? 2))
     setIsPublished(ep.is_published)
     const isExt = isExternalVideoUrl(ep.video_path)
     setVideoSourceMode(isExt ? 'link' : 'upload')
@@ -316,6 +319,7 @@ export function AdminEpisodesTab() {
         video_path: finalVideoPath,
         thumbnail_url: finalThumbnailUrl,
         duration_seconds: Math.max(0, detectedDuration),
+        max_ads: Math.min(10, Math.max(0, Number(maxAds) || 0)),
         is_published: isPublished,
       })
 
@@ -479,7 +483,7 @@ export function AdminEpisodesTab() {
                     </div>
                   </td>
                   <td className="px-4 py-3 hidden sm:table-cell text-ink-muted">
-                    {formatDuration(ep.duration_seconds)}
+                    {formatDuration(ep.duration_seconds)} • {ep.max_ads ?? 2} ads
                   </td>
                   <td className="px-4 py-3 hidden md:table-cell text-ink-muted">
                     {ep.views.toLocaleString()}
@@ -562,7 +566,7 @@ export function AdminEpisodesTab() {
             required
           />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Input
               label="Season number"
               type="number"
@@ -585,7 +589,16 @@ export function AdminEpisodesTab() {
               min={0}
               value={String(durationSeconds)}
               onChange={(e) => setDurationSeconds(Number(e.target.value) || 0)}
-              hint="Auto-detected from video"
+              hint="Auto-detected"
+            />
+            <Input
+              label="Max mid-roll ads"
+              type="number"
+              min={0}
+              max={10}
+              value={maxAds}
+              onChange={(e) => setMaxAds(e.target.value)}
+              hint="0 = no ads, max 10"
             />
           </div>
 

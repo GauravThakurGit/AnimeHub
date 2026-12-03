@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AdSlot } from '../components/AdSlot'
 import { AnimeCard } from '../components/AnimeCard'
 import { VideoPlayer } from '../components/VideoPlayer'
 import {
@@ -319,6 +320,7 @@ export function WatchPage() {
       poster={episode.thumbnail_url || anime.thumbnail_url}
       title={`${anime.title} — ${episode.title}`}
       initialPositionSeconds={savedPositionQuery.data ?? 0}
+      maxAds={episode.max_ads ?? 2}
       autoplayNext={autoplayEnabled}
       hasNextEpisode={Boolean(nextEpisode)}
       nextEpisodeTitle={
@@ -432,6 +434,15 @@ export function WatchPage() {
             </button>
           </div>
         )}
+      </GlassCard>
+
+      {/* Sponsored Native & Leaderboard Ads */}
+      <AdSlot variant="banner-728x90" />
+      <GlassCard padding="sm" className="space-y-1.5">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+          Sponsored
+        </p>
+        <AdSlot variant="native" />
       </GlassCard>
 
       {/* Comments */}

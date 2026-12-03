@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDuration } from '../lib/uploadConfig'
+import { AdSlot } from './AdSlot'
 import { Button } from './ui'
 
 export interface VideoPlayerProps {
@@ -20,6 +21,7 @@ export interface VideoPlayerProps {
   poster?: string | null
   title: string
   initialPositionSeconds?: number
+  maxAds?: number
   autoplayNext: boolean
   hasNextEpisode: boolean
   nextEpisodeTitle?: string
@@ -31,6 +33,13 @@ export interface VideoPlayerProps {
   onSaveProgress?: (positionSeconds: number, durationSeconds: number) => void
 }
 
+function getMidRollTriggerTime(duration: number, adIndex: number, maxAds: number): number {
+  const firstTrigger = Math.min(10, duration * 0.25)
+  if (adIndex === 1 || maxAds <= 1) return firstTrigger
+  const remaining = Math.max(0, duration - firstTrigger)
+  return firstTrigger + (remaining * (adIndex - 1)) / maxAds
+}
+
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const
 
 export function VideoPlayer({
@@ -38,6 +47,7 @@ export function VideoPlayer({
   poster,
   title,
   initialPositionSeconds = 0,
+  maxAds = 0,
   autoplayNext,
   hasNextEpisode,
   nextEpisodeTitle,
@@ -60,6 +70,8 @@ export function VideoPlayer({
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showControls, setShowControls] = useState(true)
   const [countdown, setCountdown] = useState<number | null>(null)
+  const [activeAd, setActiveAd] = useState<{ index: number; total: number } | null>(null)
+  const [adSkipCountdown, setAdSkipCountdown] = useState(15)
 
   // Track position restoration when refreshing an expired signed URL
   const restoreStateRef = useRef<{ time: number; shouldPlay: boolean } | null>(null)
@@ -77,6 +89,7 @@ export function VideoPlayer({
   const watchedSecondsRef = useRef(0)
   const lastTimeUpdateRef = useRef<number | null>(null)
   const viewRecordedRef = useRef(false)
+  const shownAdIndicesRef = useRef<Set<number>>(new Set())
 
   // Reset view & resume tracking when title/episode changes
   useEffect(() => {
@@ -86,6 +99,7 @@ export function VideoPlayer({
     readyForProgressRef.current = false
     initialSeekDoneRef.current = false
     lastSavedPlaybackSecRef.current = 0
+    shownAdIndicesRef.current = new Set()
   }, [title])
 
   const emitSaveProgress = useCallback(() => {
@@ -172,9 +186,10 @@ export function VideoPlayer({
     return () => document.removeEventListener('fullscreenchange', handleFsChange)
   }, [])
 
-  // Keyboard shortcuts (disabled while typing)
+  // Keyboard shortcuts (disabled while typing or during mid-roll ad)
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (activeAd) return
       const target = event.target as HTMLElement | null
       if (
         target &&
@@ -210,7 +225,23 @@ export function VideoPlayer({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onToggleTheatre, seekBy, toggleFullscreen, toggleMute, togglePlay])
+  }, [activeAd, onToggleTheatre, seekBy, toggleFullscreen, toggleMute, togglePlay])
+
+  // Mid-roll ad 5s skip countdown
+  useEffect(() => {
+    if (!activeAd || adSkipCountdown <= 0) return
+    const timer = window.setTimeout(() => {
+      setAdSkipCountdown((prev) => Math.max(0, prev - 1))
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [activeAd, adSkipCountdown])
+
+  const handleSkipAd = useCallback(() => {
+    setActiveAd(null)
+    if (videoRef.current) {
+      void videoRef.current.play()
+    }
+  }, [])
 
   // Autoplay next 5-second countdown timer
   useEffect(() => {
@@ -282,6 +313,14 @@ export function VideoPlayer({
       if (initialPositionSeconds > 0 && (dur === 0 || initialPositionSeconds < dur - 2)) {
         video.currentTime = initialPositionSeconds
         setCurrentTime(initialPositionSeconds)
+        if (maxAds > 0 && dur > 0) {
+          for (let i = 1; i <= maxAds; i += 1) {
+            const triggerAt = getMidRollTriggerTime(dur, i, maxAds)
+            if (initialPositionSeconds >= triggerAt) {
+              shownAdIndicesRef.current.add(i)
+            }
+          }
+        }
       }
     }
     readyForProgressRef.current = true
@@ -313,6 +352,21 @@ export function VideoPlayer({
       if (!viewRecordedRef.current && watchedSecondsRef.current >= threshold) {
         viewRecordedRef.current = true
         onViewThresholdReached()
+      }
+
+      // Check mid-roll ad triggers
+      if (maxAds > 0 && video.duration > 5 && !activeAd) {
+        for (let i = 1; i <= maxAds; i += 1) {
+          if (shownAdIndicesRef.current.has(i)) continue
+          const triggerAt = getMidRollTriggerTime(video.duration, i, maxAds)
+          if (now >= triggerAt) {
+            shownAdIndicesRef.current.add(i)
+            video.pause()
+            setAdSkipCountdown(15)
+            setActiveAd({ index: i, total: maxAds })
+            break
+          }
+        }
       }
     }
   }
@@ -384,6 +438,27 @@ export function VideoPlayer({
         className="h-full w-full object-contain cursor-pointer"
         aria-label={title}
       />
+
+      {/* Mid-Roll Ad Overlay */}
+      {activeAd && (
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/85 p-3 text-white backdrop-blur-sm">
+          <div className="mb-2 flex w-full max-w-[320px] items-center justify-between text-xs">
+            <span className="rounded-full bg-white/15 px-2.5 py-1 font-semibold text-white/90">
+              Ad {activeAd.index} of {activeAd.total}
+            </span>
+            {adSkipCountdown > 0 ? (
+              <span className="rounded-full bg-white/15 px-3 py-1 font-semibold text-white/80">
+                Skip ad in {adSkipCountdown}s
+              </span>
+            ) : (
+              <Button size="sm" onClick={handleSkipAd}>
+                Skip Ad →
+              </Button>
+            )}
+          </div>
+          <AdSlot key={`midroll-${activeAd.index}`} variant="banner-300x250" />
+        </div>
+      )}
 
       {/* Autoplay Next 5s Countdown Overlay */}
       {countdown !== null && hasNextEpisode && (

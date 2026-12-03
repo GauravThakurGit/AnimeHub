@@ -197,6 +197,7 @@ export interface SaveEpisodePayload {
   video_path: string
   thumbnail_url: string | null
   duration_seconds: number
+  max_ads: number
   is_published: boolean
 }
 

@@ -45,6 +45,7 @@ export interface Episode {
   thumbnail_url: string | null
   duration_seconds: number
   views: number
+  max_ads: number
   is_published: boolean
   created_at: string
 }
