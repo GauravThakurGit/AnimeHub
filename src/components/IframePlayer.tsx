@@ -1,6 +1,6 @@
-import { RectangleHorizontal, SkipForward } from 'lucide-react'
+import { Maximize, Minimize, RectangleHorizontal, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { ADSTERRA_SMARTLINK_URL } from '../lib/adConfig'
+import { openSmartlink, openSmartlinkWithCooldown } from '../lib/adConfig'
 import { AdSlot } from './AdSlot'
 import { Button } from './ui'
 
@@ -27,10 +27,11 @@ export function IframePlayer({
   onViewThresholdReached,
   onSaveProgress,
 }: IframePlayerProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
   const [activeAd, setActiveAd] = useState<{ index: number; total: number } | null>(null)
-  const [adSkipCountdown, setAdSkipCountdown] = useState(15)
+  const [adSkipCountdown, setAdSkipCountdown] = useState(5)
   const [adsShown, setAdsShown] = useState(0)
-  const hasRedirectedOnSkipRef = useRef(false)
+  const [cssFullscreen, setCssFullscreen] = useState(false)
 
   const onViewRef = useRef(onViewThresholdReached)
   useEffect(() => {
@@ -49,13 +50,12 @@ export function IframePlayer({
   if (src !== prevSrc) {
     setPrevSrc(src)
     setActiveAd(null)
-    setAdSkipCountdown(15)
+    setAdSkipCountdown(5)
     setAdsShown(0)
   }
 
   // Record watch history for embed episodes (after 3s, every 10s, and on leave)
   useEffect(() => {
-    hasRedirectedOnSkipRef.current = false
     elapsedRef.current = 0
     const initialTimer = window.setTimeout(() => {
       elapsedRef.current += 3
@@ -95,15 +95,15 @@ export function IframePlayer({
     return () => window.clearTimeout(timer)
   }, [src])
 
-  // Trigger mid-roll ads (first after 3 minutes, subsequent every 5 minutes up to maxAds)
+  // Trigger mid-roll ads (first after 45 seconds, subsequent every 4 minutes up to maxAds)
   useEffect(() => {
     if (maxAds <= 0 || adsShown >= maxAds || activeAd) return
 
-    const delayMs = adsShown === 0 ? 180_000 : 300_000
+    const delayMs = adsShown === 0 ? 45_000 : 240_000
     const timer = window.setTimeout(() => {
       const nextIndex = adsShown + 1
       setAdsShown(nextIndex)
-      setAdSkipCountdown(15)
+      setAdSkipCountdown(5)
       setActiveAd({ index: nextIndex, total: maxAds })
     }, delayMs)
 
@@ -119,17 +119,51 @@ export function IframePlayer({
     return () => window.clearTimeout(timer)
   }, [activeAd, adSkipCountdown])
 
-  function handleSkipAd() {
-    if (ADSTERRA_SMARTLINK_URL && !hasRedirectedOnSkipRef.current) {
-      hasRedirectedOnSkipRef.current = true
-      window.open(ADSTERRA_SMARTLINK_URL, '_blank', 'noopener,noreferrer')
+  function handleToggleFullscreen() {
+    const container = containerRef.current
+    if (document.fullscreenElement) {
+      void document.exitFullscreen()
+      return
     }
+    if (cssFullscreen) {
+      setCssFullscreen(false)
+      return
+    }
+    if (container?.requestFullscreen) {
+      void container.requestFullscreen().catch(() => {
+        setCssFullscreen(true)
+      })
+      return
+    }
+    setCssFullscreen(true)
+  }
+
+  function handleSkipAd() {
+    openSmartlink()
     setActiveAd(null)
   }
 
   return (
     <div className="space-y-2">
-      <div className="relative aspect-video w-full overflow-hidden rounded-[20px] bg-black shadow-lg">
+      <div
+        ref={containerRef}
+        className={
+          cssFullscreen
+            ? 'fixed inset-0 z-50 flex flex-col justify-center bg-black'
+            : 'relative aspect-video w-full overflow-hidden rounded-[20px] bg-black shadow-lg'
+        }
+      >
+        {cssFullscreen && (
+          <button
+            type="button"
+            onClick={() => setCssFullscreen(false)}
+            className="absolute right-3 top-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm cursor-pointer"
+          >
+            <Minimize className="h-3.5 w-3.5" aria-hidden="true" />
+            Exit Fullscreen
+          </button>
+        )}
+
         {!activeAd && (
           <iframe
             src={src}
@@ -138,7 +172,7 @@ export function IframePlayer({
             allowFullScreen
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             referrerPolicy="no-referrer-when-downgrade"
-            className="h-full w-full border-0"
+            className={cssFullscreen ? 'h-full w-full border-0' : 'h-full w-full border-0'}
           />
         )}
 
@@ -163,7 +197,15 @@ export function IframePlayer({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleToggleFullscreen}
+          leftIcon={<Maximize className="h-3.5 w-3.5" aria-hidden="true" />}
+        >
+          Fullscreen
+        </Button>
         <Button
           variant="secondary"
           size="sm"
@@ -176,7 +218,10 @@ export function IframePlayer({
         {hasNextEpisode && (
           <Button
             size="sm"
-            onClick={onNextEpisode}
+            onClick={() => {
+              openSmartlinkWithCooldown()
+              onNextEpisode()
+            }}
             leftIcon={<SkipForward className="h-3.5 w-3.5" aria-hidden="true" />}
           >
             Next Episode

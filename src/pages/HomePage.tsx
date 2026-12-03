@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Play, Sparkles } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AdSlot } from '../components/AdSlot'
 import { AnimeCard } from '../components/AnimeCard'
 import { VideoCard } from '../components/VideoCard'
 import {
@@ -262,6 +263,9 @@ export function HomePage() {
           </div>
         )}
       </section>
+
+      {/* Sponsored Placement */}
+      <AdSlot variant="banner-728x90" />
 
       {/* Recently Added Anime */}
       <section className="space-y-3.5">

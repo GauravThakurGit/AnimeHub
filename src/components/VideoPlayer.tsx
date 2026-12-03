@@ -12,7 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ADSTERRA_SMARTLINK_URL } from '../lib/adConfig'
+import { openSmartlink, openSmartlinkWithCooldown } from '../lib/adConfig'
 import { formatDuration } from '../lib/uploadConfig'
 import { AdSlot } from './AdSlot'
 import { Button } from './ui'
@@ -35,11 +35,10 @@ export interface VideoPlayerProps {
 }
 
 function getMidRollTriggerTime(duration: number, adIndex: number, maxAds: number): number {
-  const evenlySpaced = (duration * adIndex) / (maxAds + 1)
-  if (duration >= 360) {
-    return Math.max(180, evenlySpaced)
-  }
-  return evenlySpaced
+  const firstTrigger = duration >= 120 ? Math.min(60, duration * 0.25) : duration / (maxAds + 1)
+  if (adIndex === 1 || maxAds <= 1) return firstTrigger
+  const remaining = Math.max(0, duration - firstTrigger)
+  return firstTrigger + (remaining * (adIndex - 1)) / maxAds
 }
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const
@@ -70,10 +69,11 @@ export function VideoPlayer({
   const [isMuted, setIsMuted] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [cssFullscreen, setCssFullscreen] = useState(false)
   const [showControls, setShowControls] = useState(true)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [activeAd, setActiveAd] = useState<{ index: number; total: number } | null>(null)
-  const [adSkipCountdown, setAdSkipCountdown] = useState(15)
+  const [adSkipCountdown, setAdSkipCountdown] = useState(5)
 
   // Track position restoration when refreshing an expired signed URL
   const restoreStateRef = useRef<{ time: number; shouldPlay: boolean } | null>(null)
@@ -92,7 +92,6 @@ export function VideoPlayer({
   const lastTimeUpdateRef = useRef<number | null>(null)
   const viewRecordedRef = useRef(false)
   const shownAdIndicesRef = useRef<Set<number>>(new Set())
-  const hasRedirectedOnSkipRef = useRef(false)
 
   // Reset view & resume tracking when title/episode changes
   useEffect(() => {
@@ -103,7 +102,6 @@ export function VideoPlayer({
     initialSeekDoneRef.current = false
     lastSavedPlaybackSecRef.current = 0
     shownAdIndicesRef.current = new Set()
-    hasRedirectedOnSkipRef.current = false
   }, [title])
 
   const emitSaveProgress = useCallback(() => {
@@ -163,13 +161,42 @@ export function VideoPlayer({
 
   const toggleFullscreen = useCallback(() => {
     const container = containerRef.current
-    if (!container) return
+    const video = videoRef.current as (HTMLVideoElement & {
+      webkitEnterFullscreen?: () => void
+      webkitExitFullscreen?: () => void
+      webkitDisplayingFullscreen?: boolean
+    }) | null
+
     if (document.fullscreenElement) {
       void document.exitFullscreen()
-    } else {
-      void container.requestFullscreen()
+      return
     }
-  }, [])
+    if (cssFullscreen) {
+      setCssFullscreen(false)
+      setIsFullscreen(false)
+      return
+    }
+
+    if (container?.requestFullscreen) {
+      void container.requestFullscreen().catch(() => {
+        if (video?.webkitEnterFullscreen) {
+          video.webkitEnterFullscreen()
+        } else {
+          setCssFullscreen(true)
+          setIsFullscreen(true)
+        }
+      })
+      return
+    }
+
+    if (video?.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen()
+      return
+    }
+
+    setCssFullscreen(true)
+    setIsFullscreen(true)
+  }, [cssFullscreen])
 
   const togglePiP = useCallback(() => {
     const video = videoRef.current
@@ -181,13 +208,26 @@ export function VideoPlayer({
     }
   }, [])
 
-  // Fullscreen state listener
+  // Fullscreen state listener (including iOS Safari webkitbeginfullscreen/webkitendfullscreen)
   useEffect(() => {
     function handleFsChange() {
       setIsFullscreen(Boolean(document.fullscreenElement))
     }
+    const video = videoRef.current
+    function handleWebkitBegin() {
+      setIsFullscreen(true)
+    }
+    function handleWebkitEnd() {
+      setIsFullscreen(false)
+    }
     document.addEventListener('fullscreenchange', handleFsChange)
-    return () => document.removeEventListener('fullscreenchange', handleFsChange)
+    video?.addEventListener('webkitbeginfullscreen', handleWebkitBegin)
+    video?.addEventListener('webkitendfullscreen', handleWebkitEnd)
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange)
+      video?.removeEventListener('webkitbeginfullscreen', handleWebkitBegin)
+      video?.removeEventListener('webkitendfullscreen', handleWebkitEnd)
+    }
   }, [])
 
   // Keyboard shortcuts (disabled while typing or during mid-roll ad)
@@ -241,10 +281,7 @@ export function VideoPlayer({
   }, [activeAd, adSkipCountdown])
 
   const handleSkipAd = useCallback(() => {
-    if (ADSTERRA_SMARTLINK_URL && !hasRedirectedOnSkipRef.current) {
-      hasRedirectedOnSkipRef.current = true
-      window.open(ADSTERRA_SMARTLINK_URL, '_blank', 'noopener,noreferrer')
-    }
+    openSmartlink()
     setActiveAd(null)
     if (videoRef.current) {
       void videoRef.current.play()
@@ -370,7 +407,7 @@ export function VideoPlayer({
           if (now >= triggerAt) {
             shownAdIndicesRef.current.add(i)
             video.pause()
-            setAdSkipCountdown(15)
+            setAdSkipCountdown(5)
             setActiveAd({ index: i, total: maxAds })
             break
           }
@@ -420,7 +457,11 @@ export function VideoPlayer({
       ref={containerRef}
       onMouseMove={() => setShowControls(true)}
       onTouchStart={() => setShowControls(true)}
-      className="group relative aspect-video w-full overflow-hidden rounded-[20px] bg-black shadow-lg select-none"
+      className={`group overflow-hidden bg-black shadow-lg select-none ${
+        cssFullscreen
+          ? 'fixed inset-0 z-50 flex items-center justify-center'
+          : 'relative aspect-video w-full rounded-[20px]'
+      }`}
     >
       <video
         ref={videoRef}
@@ -565,7 +606,10 @@ export function VideoPlayer({
             {hasNextEpisode && (
               <button
                 type="button"
-                onClick={onNextEpisode}
+                onClick={() => {
+                  openSmartlinkWithCooldown()
+                  onNextEpisode()
+                }}
                 aria-label="Next episode"
                 className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/15 cursor-pointer"
               >

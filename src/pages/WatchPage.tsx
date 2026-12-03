@@ -33,6 +33,7 @@ import {
 } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { openSmartlink } from '../lib/adConfig'
 import { formatCompactViews, formatUploadAge } from '../lib/formatters'
 import {
   fetchSavedEpisodePosition,
@@ -221,6 +222,7 @@ export function WatchPage() {
 
   async function handleDownload() {
     if (!episode || !anime) return
+    openSmartlink()
     setDownloading(true)
     try {
       const safeName = `${anime.slug}-s${episode.season_number}e${episode.episode_number}.mp4`
@@ -454,8 +456,9 @@ export function WatchPage() {
         )}
       </GlassCard>
 
-      {/* Sponsored Native & Leaderboard Ads */}
+      {/* Sponsored Native & Responsive Banner Ads */}
       <AdSlot variant="banner-728x90" />
+      <AdSlot variant="banner-300x250" className="md:hidden" />
       <GlassCard padding="sm" className="space-y-1.5">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
           Sponsored
@@ -682,6 +685,8 @@ export function WatchPage() {
           })}
         </div>
       </GlassCard>
+
+      <AdSlot variant="banner-300x250" />
 
       {relatedAnime.length > 0 && (
         <div className="space-y-3">
